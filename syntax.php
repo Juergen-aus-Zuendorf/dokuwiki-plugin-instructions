@@ -30,26 +30,31 @@ class syntax_plugin_instructions extends DokuWiki_Syntax_Plugin {
 
 	function handle($match, $state, $pos, Doku_Handler $handler){
 
-		// aktuelle Seite "@ID@" und "@PAGE@":
+		// Aktuelle Hauptseite ermitteln
 		global $ID, $INFO;
+
+		// ID der tatsächlich angezeigten Hauptseite
+		$page_id = $INFO['id'] ?? $ID;
+
+		// Vollständige ID der Hauptseite
+		$id_long = $page_id;
+
+		// Seitenname ohne Namensraum
+		$pg_curr = noNS($page_id);
+		$id_curr = noNS($page_id);
+
+		// Vollständiger Namensraum der Hauptseite
+		$ns_long = getNS($page_id);
+
+		// Letzter Bestandteil des Namensraums
+		$ns_curr = noNS($ns_long);
+
+		// Hauptnamensraum
+		$ns_main = $ns_long;
+
+		// URLs
 		$urldoku = DOKU_URL;
-		$urlpage = DOKU_URL."doku.php?id=".$ID;
-		
-		$pg_curr = $INFO['id'];
-		if (strrpos($pg_curr,":") > 0) {
-			$pg_curr = substr(strrchr($INFO['id'], ":"), 1);
-		};
-		$id_curr = $ID;
-		if (strrpos($id_curr,":") > 0) {
-			$id_curr = substr(strrchr($ID, ":"), 1);
-		};
-		$ns_long = substr(strrchr($urlpage, "="), 1);
-		$ns_long = substr($ns_long,0,strrpos($ns_long,":"));
-		$ns_curr = $ns_long;
-		if (strrpos($ns_long,":") > 0) {
-			$ns_curr = substr(strrchr($ns_long, ":"), 1);
-		};
-		$ns_main = $INFO['namespace'];		// Namespce bei Verwendung in der Sidebar
+		$urlpage = wl($page_id, '', true);
 
 // echo "ID :", $ID, "<br />";
 // echo "INFO['id'] :", $INFO['id'], "<br />";
@@ -107,28 +112,6 @@ class syntax_plugin_instructions extends DokuWiki_Syntax_Plugin {
 			$match = preg_replace('/\]\]/', '">'.$title.'</a>', $match, 1); 
 		};
 
-		// Platzhalter für Namensraum und aktuelle Seite:
-		while (strpos($match, '@PAGE@') !== false) {
-			$match = preg_replace('/@PAGE@/', $pg_curr, $match, 1); 
-		}
-		while (strpos($match, '@ID@') !== false) {
-			$match = preg_replace('/@ID@/', $id_curr, $match, 1); 
-		}
-		while (strpos($match, '@NS@') !== false) {
-			$match = preg_replace('/@NS@/', $ns_long, $match, 1); 
-		}
-		while (strpos($match, '@NSMAIN@') !== false) {
-			$match = preg_replace('/@NSMAIN@/', $ns_main, $match, 1); 
-		}
-		while (strpos($match, '@CURNS@') !== false) {
-			$match = preg_replace('/@CURNS@/', $ns_curr, $match, 1); 
-		}
-		while (strpos($match, '@URL_DOKU@') !== false) {
-			$match = preg_replace('/@URL_DOKU@/', $urldoku, $match, 1); 
-		}
-		while (strpos($match, '@URL_PAGE@') !== false) {
-			$match = preg_replace('/@URL_PAGE@/', $urlpage, $match, 1); 
-		}
 
 		// Parameter aufspalten:
 		$param = explode('|-',$match);
@@ -161,12 +144,70 @@ class syntax_plugin_instructions extends DokuWiki_Syntax_Plugin {
 		return $var;
 	}
 
+
 	function render($mode, Doku_Renderer $renderer, $data) {
-		if($mode == 'xhtml'){
-			$renderer->doc .= $data;
-			return true;
+
+		if ($mode !== 'xhtml') {
+			return false;
 		}
-		return false;
+
+		global $ID, $INFO;
+
+		// Cache für dynamische Platzhalter deaktivieren
+		$renderer->info['cache'] = false;
+
+		// Seite, in der instructions aufgerufen wird
+		$source_id = $ID;
+
+		// Aktuell angezeigte Hauptseite
+		$main_id = $INFO['id'] ?? $ID;
+
+		// @PAGE@ - Seitenname der Hauptseite
+		$pg_curr = noNS($main_id);
+
+		// @ID@ - Vollständige ID der Hauptseite
+		$id_curr = $main_id;
+
+		// @NS@ - Namensraum der aufrufenden Seite
+		$ns_long = getNS($source_id);
+
+		// @CURNS@ - Letzter Teil dieses Namensraums
+		$ns_curr = noNS($ns_long);
+
+		// @NSMAIN@ - Namensraum der Hauptseite
+		$ns_main = getNS($main_id);
+
+		// URLs
+		$urldoku = DOKU_URL;
+		$urlpage = wl($main_id, '', true);
+
+		// Platzhalter ersetzen
+		$data = str_replace(
+			[
+				'@PAGE@',
+				'@ID@',
+				'@NS@',
+				'@CURNS@',
+				'@NSMAIN@',
+				'@URL_DOKU@',
+				'@URL_PAGE@'
+			],
+			[
+				$pg_curr,
+				$id_curr,
+				$ns_long,
+				$ns_curr,
+				$ns_main,
+				$urldoku,
+				$urlpage
+			],
+			$data
+		);
+
+		$renderer->doc .= $data;
+
+		return true;
 	}
+
 }
 ?>
